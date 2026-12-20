@@ -3006,6 +3006,54 @@ document.addEventListener('keydown', ev => {
 });
 
 /* ================= INICIALIZAÇÃO ================= */
+/* ================= caixa de entrada (tarefas da Pandora) ================= */
+/* A Pandora publica tarefas em todo-inbox.json, na raiz do repositório do
+   aplicativo. Ao abrir o app, as tarefas novas entram sozinhas no estado
+   local — sem exportar nem importar backup. A lista de ids já importados
+   (todo.inbox.seen) impede que uma tarefa volte depois de apagada. */
+async function pullInbox(){
+  try{
+    const res = await fetch('todo-inbox.json?t=' + Date.now(), {cache: 'no-store'});
+    if(!res.ok) return;
+    const data = await res.json();
+    if(!data || !Array.isArray(data.tasks)) return;
+    let seen = [];
+    try{ seen = JSON.parse(localStorage.getItem('todo.inbox.seen') || '[]'); }catch(e){ seen = []; }
+    if(!Array.isArray(seen)) seen = [];
+    const seenSet = new Set(seen);
+    const byName = {};
+    (state.lists || []).forEach(l => { byName[(l.name || '').toLowerCase()] = l.id; });
+    const fallbackList = byName['trabalho'] || (state.lists[0] && state.lists[0].id);
+    let added = 0;
+    for(const t of data.tasks){
+      if(!t || !t.id || seenSet.has(t.id)) continue;
+      if(state.tasks.some(x => x.id === t.id)){ seenSet.add(t.id); continue; }
+      const prio = migratePriority(t.priority);
+      state.tasks.push({
+        id: t.id,
+        done: false,
+        createdAt: Date.now(),
+        title: t.title || 'Tarefa',
+        listId: byName[(t.list || '').toLowerCase()] || fallbackList,
+        priority: prio,
+        due: t.due || null,
+        time: t.time || null,
+        quadrant: (typeof t.quadrant === 'number') ? t.quadrant : LABEL_ORDER[prio],
+        recur: t.recur || '',
+        notes: t.notes || '',
+        subtasks: []
+      });
+      seenSet.add(t.id);
+      added++;
+    }
+    localStorage.setItem('todo.inbox.seen', JSON.stringify([...seenSet].slice(-500)));
+    if(added){
+      save(); renderAll();
+      toast(added === 1 ? '1 tarefa nova da Pandora' : added + ' tarefas novas da Pandora');
+    }
+  }catch(e){ /* sem rede ou sem inbox — tenta na próxima abertura */ }
+}
+
 (function init(){
   initTheme();
   const at = $('#animToggle'); if(at) at.checked = animEnabled();
@@ -3049,6 +3097,8 @@ document.addEventListener('keydown', ev => {
   } else {
     setSyncStatus('Sincronização desligada. Cole o token e toque em Conectar.');
   }
+  // caixa de entrada da Pandora: tarefas publicadas no repositório entram sozinhas
+  setTimeout(pullInbox, 2000);
 })();
 </script>
 </body>

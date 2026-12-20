@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "updatedAt": 1797727440000,
+  "tasks": [
+    {
+      "id": "checklist-28",
+      "title": "Jogada Ensaiada",
+      "notes": "Escolher a rota de transcrição das aulas do Jogada Ensaiada",
+      "priority": "iminente",
+      "due": "2026-12-21",
+      "time": "23:59",
+      "list": "Trabalho",
+      "quadrant": 0,
+      "recur": ""
+    }
+  ]
+}
